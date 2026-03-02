@@ -1,0 +1,43 @@
+{
+    "schema_version": "1.0",
+    "repo_id": "sp-zoo-flt-iir",
+    "group": "filters",
+    "category": "iir",
+    "label": "IIR",
+    "color_accent": "#56d364",
+    "items": [
+        {
+            "id": "butterworth",
+            "name": "Butterworth Filter",
+            "short_description": "Maximally flat magnitude response IIR filter with no passband ripple.",
+            "tags": ["maximally-flat", "lowpass", "analog-prototype"],
+            "year_introduced": 1930,
+            "key_paper": "Butterworth (1930)",
+            "complexity": "intermediate",
+            "use_cases": ["Audio crossovers", "Anti-aliasing", "Biomedical filtering"],
+            "related_items": ["chebyshev-1", "bessel"]
+        },
+        {
+            "id": "chebyshev-1",
+            "name": "Chebyshev Type I Filter",
+            "short_description": "IIR filter achieving steeper roll-off than Butterworth at the cost of passband ripple.",
+            "tags": ["equiripple", "steep-rolloff", "analog-prototype"],
+            "year_introduced": 1958,
+            "key_paper": "Daniels (1958)",
+            "complexity": "intermediate",
+            "use_cases": ["Sharp frequency cutoffs", "Communications filtering", "Spectral shaping"],
+            "related_items": ["butterworth", "bessel"]
+        },
+        {
+            "id": "bessel",
+            "name": "Bessel Filter",
+            "short_description": "IIR filter with maximally flat group delay, preserving signal waveform shape.",
+            "tags": ["linear-phase", "group-delay", "waveform-preserving"],
+            "year_introduced": 1949,
+            "key_paper": "Thomson (1949)",
+            "complexity": "intermediate",
+            "use_cases": ["Pulse shaping", "Oscilloscope inputs", "Phase-sensitive applications"],
+            "related_items": ["butterworth", "chebyshev-1"]
+        }
+    ]
+}

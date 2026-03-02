@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Butterworth Filter — Signal Processing Zoo</title>
+    <meta name="description" content="Interactive deep-dive into the Butterworth IIR lowpass filter with D3.js waveform and frequency response visualization.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/item.css">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="item-page">
+
+        <nav class="item-nav">
+            <a href="https://malphons.github.io/app_ma_signalprocessing_zoo/" class="item-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to Zoo
+            </a>
+        </nav>
+
+        <section class="item-hero">
+            <h1 class="item-hero__title">Butterworth Filter</h1>
+            <div class="item-hero__meta">
+                <span class="item-hero__badge" style="background:#3fb950;color:#fff">Filters</span>
+                <span class="item-hero__badge" style="background:rgba(86,211,100,.15);color:#56d364">IIR</span>
+                <span class="item-hero__year">Est. 1930</span>
+            </div>
+            <p class="item-hero__desc">
+                A maximally flat magnitude IIR filter that provides the smoothest possible
+                passband response with no ripple, trading off roll-off steepness for monotonic behavior.
+            </p>
+        </section>
+
+        <!-- Interactive Diagram -->
+        <div class="item-diagram">
+            <div class="item-diagram__controls">
+                <button class="item-diagram__btn" onclick="SPZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="item-slider" id="slider-cutoff">
+            <span class="item-slider__label">Cutoff Frequency:</span>
+            <input type="range" class="item-slider__input" min="1" max="120" step="1" value="20">
+            <span class="item-slider__value">20 Hz</span>
+        </div>
+        <div class="item-slider" id="slider-order">
+            <span class="item-slider__label">Order:</span>
+            <input type="range" class="item-slider__input" min="1" max="8" step="1" value="4">
+            <span class="item-slider__value">4</span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="item-tabs">
+            <button class="item-tab-btn item-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="item-tab-btn" data-tab="howto">How It Works</button>
+            <button class="item-tab-btn" data-tab="math">Math</button>
+            <button class="item-tab-btn" data-tab="code">Code</button>
+            <button class="item-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <!-- Tab: Overview -->
+        <div class="item-tab-content item-tab-content--active" id="tab-overview">
+            <div class="item-section">
+                <h2>Overview</h2>
+                <p>
+                    The Butterworth filter, introduced by Stephen Butterworth in 1930, is designed
+                    to have a frequency response that is as flat as mathematically possible in the
+                    passband. It is often referred to as a "maximally flat magnitude" filter. Unlike
+                    Chebyshev or elliptic designs, the Butterworth filter sacrifices roll-off steepness
+                    for a perfectly smooth passband with no ripple whatsoever.
+                </p>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>Applications requiring no passband ripple (e.g., audio processing)</li>
+                    <li>When a smooth, monotonically decreasing frequency response is needed</li>
+                    <li>General-purpose lowpass, highpass, bandpass, or bandstop filtering</li>
+                    <li>As a baseline filter before exploring steeper roll-off designs</li>
+                </ul>
+
+                <h3>Key Properties</h3>
+                <ul>
+                    <li><strong>Maximally flat passband</strong> &mdash; all derivatives of the magnitude response are zero at DC</li>
+                    <li><strong>Monotonic response</strong> &mdash; magnitude decreases monotonically from passband to stopband</li>
+                    <li><strong>-3 dB at cutoff</strong> &mdash; the magnitude is exactly $1/\sqrt{2}$ at the cutoff frequency $f_c$</li>
+                    <li><strong>Roll-off rate</strong> &mdash; asymptotic slope of $-20N$ dB/decade, where $N$ is the filter order</li>
+                </ul>
+
+                <div class="item-proscons">
+                    <div class="item-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>No passband ripple &mdash; ideal for amplitude-sensitive applications</li>
+                            <li>Simple pole placement &mdash; equally spaced on the left half of the unit circle</li>
+                            <li>Well-understood design with closed-form pole locations</li>
+                        </ul>
+                    </div>
+                    <div class="item-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>Slower roll-off than Chebyshev or elliptic filters of the same order</li>
+                            <li>Non-linear phase response &mdash; introduces group delay variation</li>
+                            <li>Higher orders needed for sharp transitions, increasing computational cost</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: How It Works -->
+        <div class="item-tab-content" id="tab-howto">
+            <div class="item-section">
+                <h2>How It Works</h2>
+                <p>
+                    The Butterworth filter is defined by its squared magnitude response in the
+                    analog (continuous-time) domain. The design process converts this specification
+                    into a realizable digital filter.
+                </p>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Specify the squared magnitude:</strong> The Butterworth response
+                        is given by $|H(j\Omega)|^2 = \frac{1}{1 + (\Omega/\Omega_c)^{2N}}$, where
+                        $N$ is the filter order and $\Omega_c$ is the cutoff frequency.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Place the poles:</strong> The $2N$ poles of $|H(s)|^2$ are equally
+                        spaced on a circle of radius $\Omega_c$ in the $s$-plane. Select the $N$
+                        poles in the left half-plane for stability.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Form the transfer function:</strong> The analog prototype
+                        $H(s) = \frac{\Omega_c^N}{\prod_{k=1}^{N}(s - p_k)}$ is constructed
+                        from the stable poles.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Digitize via bilinear transform:</strong> Map from the $s$-domain
+                        to the $z$-domain using $s = \frac{2}{T}\frac{1-z^{-1}}{1+z^{-1}}$ with
+                        frequency pre-warping to preserve the cutoff frequency.
+                    </li>
+                </ol>
+                <p>
+                    Adjust the cutoff frequency and order sliders above to see how the filter
+                    shapes the input signal in the time domain and how the frequency response
+                    changes in the bottom panel.
+                </p>
+            </div>
+        </div>
+
+        <!-- Tab: Math -->
+        <div class="item-tab-content" id="tab-math">
+            <div class="item-section">
+                <h2>Key Equations</h2>
+
+                <div class="item-math">
+                    <div class="item-math__label">Squared Magnitude Response</div>
+                    <p>$$|H(j\Omega)|^2 = \frac{1}{1 + \left(\frac{\Omega}{\Omega_c}\right)^{2N}}$$</p>
+                </div>
+
+                <div class="item-math">
+                    <div class="item-math__label">Pole Locations (Analog Prototype)</div>
+                    <p>$$p_k = \Omega_c \, e^{j\pi\frac{2k + N - 1}{2N}}, \quad k = 1, 2, \ldots, N$$</p>
+                    <p>Only the $N$ poles in the left half-plane ($\text{Re}(p_k) < 0$) are used.</p>
+                </div>
+
+                <div class="item-math">
+                    <div class="item-math__label">-3 dB Point</div>
+                    <p>$$|H(j\Omega_c)|^2 = \frac{1}{1 + 1} = \frac{1}{2} \quad \Rightarrow \quad |H(j\Omega_c)| = \frac{1}{\sqrt{2}} \approx -3.01 \;\text{dB}$$</p>
+                </div>
+
+                <div class="item-math">
+                    <div class="item-math__label">Asymptotic Roll-Off</div>
+                    <p>$$\text{For } \Omega \gg \Omega_c: \quad |H(j\Omega)| \approx \left(\frac{\Omega_c}{\Omega}\right)^N \quad \Rightarrow \quad -20N \;\text{dB/decade}$$</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Code -->
+        <div class="item-tab-content" id="tab-code">
+            <div class="item-section">
+                <h2>Example Usage</h2>
+                <div class="item-code">
+                    <div class="item-code__label">Python (SciPy)</div>
+                    <pre><code>import numpy as np
+from scipy.signal import butter, sosfilt
+
+fs = 256          # Sampling rate (Hz)
+fc = 20           # Cutoff frequency (Hz)
+order = 4         # Filter order
+
+# Design Butterworth lowpass as second-order sections
+sos = butter(order, fc, btype='low', fs=fs, output='sos')
+
+# Generate test signal: 5 Hz + 40 Hz
+t = np.arange(256) / fs
+x = np.sin(2 * np.pi * 5 * t) + 0.8 * np.sin(2 * np.pi * 40 * t)
+
+# Apply filter
+y = sosfilt(sos, x)</code></pre>
+                </div>
+
+                <h2>From Scratch</h2>
+                <div class="item-code">
+                    <div class="item-code__label">Python</div>
+                    <pre><code>import numpy as np
+
+def butterworth_poles(N, Wc):
+    """Compute analog Butterworth poles (left half-plane only)."""
+    poles = []
+    for k in range(1, N + 1):
+        theta = np.pi * (2 * k + N - 1) / (2 * N)
+        pk = Wc * np.exp(1j * theta)
+        if pk.real < 0:
+            poles.append(pk)
+    return poles
+
+def butterworth_magnitude(f, fc, N):
+    """Magnitude response of an Nth-order Butterworth filter."""
+    return 1.0 / np.sqrt(1.0 + (f / fc) ** (2 * N))
+
+# Example: compute magnitude response
+freqs = np.linspace(0, 128, 512)
+H = butterworth_magnitude(freqs, fc=20, N=4)
+H_dB = 20 * np.log10(np.maximum(H, 1e-12))</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: References -->
+        <div class="item-tab-content" id="tab-references">
+            <div class="item-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Butterworth, S. (1930). On the theory of filter amplifiers. <em>Experimental Wireless and the Wireless Engineer</em>, 7, 536&ndash;541.</li>
+                    <li>Oppenheim, A.V. &amp; Schafer, R.W. (2010). <em>Discrete-Time Signal Processing</em>, 3rd ed., Ch. 7.</li>
+                    <li>Parks, T.W. &amp; Burrus, C.S. (1987). <em>Digital Filter Design</em>, Ch. 7.</li>
+                </ul>
+
+                <h3>Related Techniques</h3>
+                <div class="item-related">
+                    <a href="../chebyshev-1/" class="item-related__link">Chebyshev Type I Filter</a>
+                    <a href="../bessel/" class="item-related__link">Bessel Filter</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+    <script src="../../js/shared-tabs.js"></script>
+
+    <script>
+    (function () {
+        SPZoo.tabs.init();
+
+        var data = SPZoo.itemData;
+        var p = data.params;
+
+        SPZoo.diagram.init('#diagram-container', data.config);
+
+        function update() {
+            var samples = data.generateSignal(p);
+            var filtered = data.applyFilter(samples, p);
+            var freqResponse = data.computeFrequencyResponse(p, p.N);
+
+            SPZoo.diagram.clear();
+            SPZoo.diagram.drawWaveform(samples);
+            SPZoo.diagram.drawFilteredSignal(filtered);
+            SPZoo.diagram.drawFrequencyResponse(freqResponse);
+
+            var statsEl = document.getElementById('diagram-stats');
+            if (statsEl) {
+                statsEl.textContent = 'N = ' + p.N +
+                    ' samples | fs = ' + p.fs + ' Hz' +
+                    ' | Cutoff: ' + p.cutoffFreq + ' Hz' +
+                    ' | Order: ' + p.order +
+                    ' | Roll-off: -' + (20 * p.order) + ' dB/dec';
+            }
+        }
+
+        update();
+
+        /* Wire up sliders */
+        function wireSlider(id, paramKey, format) {
+            var el = document.getElementById(id);
+            var input = el.querySelector('.item-slider__input');
+            var display = el.querySelector('.item-slider__value');
+            input.addEventListener('input', function () {
+                var val = parseFloat(this.value);
+                p[paramKey] = val;
+                display.textContent = format(val);
+                update();
+            });
+        }
+
+        wireSlider('slider-cutoff', 'cutoffFreq', function (v) { return v + ' Hz'; });
+        wireSlider('slider-order', 'order', function (v) { return v.toString(); });
+    })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bessel Filter — Signal Processing Zoo</title>
+    <meta name="description" content="Interactive deep-dive into the Bessel IIR filter with D3.js waveform, frequency response, and group delay visualization.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/item.css">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="item-page">
+
+        <nav class="item-nav">
+            <a href="https://malphons.github.io/app_ma_signalprocessing_zoo/" class="item-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to Zoo
+            </a>
+        </nav>
+
+        <section class="item-hero">
+            <h1 class="item-hero__title">Bessel Filter</h1>
+            <div class="item-hero__meta">
+                <span class="item-hero__badge" style="background:#3fb950;color:#fff">Filters</span>
+                <span class="item-hero__badge" style="background:rgba(86,211,100,.15);color:#56d364">IIR</span>
+                <span class="item-hero__year">Est. 1949</span>
+            </div>
+            <p class="item-hero__desc">
+                An IIR filter designed for maximally flat group delay, preserving the shape
+                of time-domain waveforms while filtering at the cost of a gentler roll-off.
+            </p>
+        </section>
+
+        <!-- Interactive Diagram -->
+        <div class="item-diagram">
+            <div class="item-diagram__controls">
+                <button class="item-diagram__btn" id="btn-groupdelay">Show Group Delay</button>
+                <button class="item-diagram__btn" onclick="SPZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="item-slider" id="slider-cutoff">
+            <span class="item-slider__label">Cutoff Frequency:</span>
+            <input type="range" class="item-slider__input" min="1" max="120" step="1" value="20">
+            <span class="item-slider__value">20 Hz</span>
+        </div>
+        <div class="item-slider" id="slider-order">
+            <span class="item-slider__label">Order:</span>
+            <input type="range" class="item-slider__input" min="1" max="8" step="1" value="4">
+            <span class="item-slider__value">4</span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="item-tabs">
+            <button class="item-tab-btn item-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="item-tab-btn" data-tab="howto">How It Works</button>
+            <button class="item-tab-btn" data-tab="math">Math</button>
+            <button class="item-tab-btn" data-tab="code">Code</button>
+            <button class="item-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <!-- Tab: Overview -->
+        <div class="item-tab-content item-tab-content--active" id="tab-overview">
+            <div class="item-section">
+                <h2>Overview</h2>
+                <p>
+                    The Bessel filter (also known as the Thomson filter, after W.E. Thomson who
+                    described its application to signal processing in 1949) is designed to have a
+                    maximally flat group delay. This means that all frequency components within the
+                    passband experience nearly the same time delay, preserving the shape of the
+                    input waveform. It is the ideal choice when signal fidelity in the time domain
+                    is more important than sharp frequency selectivity.
+                </p>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>Pulse and waveform preservation where overshoot and ringing must be minimized</li>
+                    <li>Audio crossover networks requiring phase-coherent signal splitting</li>
+                    <li>Medical instrumentation (ECG, EEG) where waveform distortion is unacceptable</li>
+                    <li>Anti-aliasing filters in data acquisition systems that need linear phase behavior</li>
+                </ul>
+
+                <h3>Key Properties</h3>
+                <ul>
+                    <li><strong>Maximally flat group delay</strong> &mdash; the group delay is approximately constant across the passband</li>
+                    <li><strong>No overshoot</strong> &mdash; step response approaches the final value monotonically</li>
+                    <li><strong>Linear phase</strong> &mdash; approximately linear phase in the passband preserves waveform shape</li>
+                    <li><strong>Gentle roll-off</strong> &mdash; the slowest transition of all classical IIR filters</li>
+                </ul>
+
+                <div class="item-proscons">
+                    <div class="item-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>Excellent time-domain performance &mdash; minimal ringing and overshoot</li>
+                            <li>Nearly constant group delay in the passband</li>
+                            <li>Ideal for applications where signal shape preservation is critical</li>
+                        </ul>
+                    </div>
+                    <div class="item-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>Slowest roll-off among classical IIR designs (Butterworth, Chebyshev, elliptic)</li>
+                            <li>Requires higher order for equivalent stopband attenuation</li>
+                            <li>Less commonly available in hardware filter IC implementations</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: How It Works -->
+        <div class="item-tab-content" id="tab-howto">
+            <div class="item-section">
+                <h2>How It Works</h2>
+                <p>
+                    The Bessel filter is derived from the reverse Bessel polynomials, which arise
+                    naturally when seeking a transfer function whose group delay is maximally flat
+                    at zero frequency.
+                </p>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Build the Bessel polynomial:</strong> The reverse Bessel
+                        polynomial $B_n(s)$ is computed via the recurrence
+                        $B_0(s) = 1$, $B_1(s) = s + 1$,
+                        $B_n(s) = (2n-1) \cdot B_{n-1}(s) + s^2 \cdot B_{n-2}(s)$.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Form the transfer function:</strong> The analog prototype is
+                        $H(s) = \frac{B_n(0)}{B_n(s/\omega_c)}$, where $B_n(0)$ normalizes
+                        the DC gain to unity.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Evaluate the magnitude:</strong> At each frequency $f$,
+                        compute $|H(j2\pi f)| = \frac{|B_n(0)|}{|B_n(j \cdot f/f_c)|}$
+                        by evaluating the polynomial at the imaginary argument.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Compute group delay:</strong> The group delay is
+                        $\tau(\omega) = -\frac{d\phi(\omega)}{d\omega}$, where
+                        $\phi(\omega)$ is the phase of $H(j\omega)$. For the Bessel filter,
+                        this is nearly constant in the passband.
+                    </li>
+                </ol>
+                <p>
+                    Toggle the "Show Group Delay" button above to overlay the group delay
+                    on the frequency response. Notice how the Bessel filter maintains a
+                    nearly flat delay across the passband, unlike Butterworth or Chebyshev designs.
+                </p>
+            </div>
+        </div>
+
+        <!-- Tab: Math -->
+        <div class="item-tab-content" id="tab-math">
+            <div class="item-section">
+                <h2>Key Equations</h2>
+
+                <div class="item-math">
+                    <div class="item-math__label">Transfer Function</div>
+                    <p>$$H(s) = \frac{B_n(0)}{B_n(s / \omega_c)}$$</p>
+                </div>
+
+                <div class="item-math">
+                    <div class="item-math__label">Reverse Bessel Polynomial Recurrence</div>
+                    <p>$$B_0(s) = 1, \quad B_1(s) = s + 1$$</p>
+                    <p>$$B_n(s) = (2n-1) \cdot B_{n-1}(s) + s^2 \cdot B_{n-2}(s)$$</p>
+                </div>
+
+                <div class="item-math">
+                    <div class="item-math__label">Group Delay</div>
+                    <p>$$\tau(\omega) = -\frac{d\phi(\omega)}{d\omega}, \quad \phi(\omega) = \angle H(j\omega)$$</p>
+                    <p>For the Bessel filter, $\tau(\omega)$ is maximally flat at $\omega = 0$.</p>
+                </div>
+
+                <div class="item-math">
+                    <div class="item-math__label">Comparison with Butterworth</div>
+                    <p>
+                        Butterworth optimizes $\frac{d^k}{d\Omega^k}|H(j\Omega)|^2\big|_{\Omega=0} = 0$
+                        (flat magnitude), while Bessel optimizes
+                        $\frac{d^k}{d\omega^k}\tau(\omega)\big|_{\omega=0} = 0$ (flat group delay).
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Code -->
+        <div class="item-tab-content" id="tab-code">
+            <div class="item-section">
+                <h2>Example Usage</h2>
+                <div class="item-code">
+                    <div class="item-code__label">Python (SciPy)</div>
+                    <pre><code>import numpy as np
+from scipy.signal import bessel, sosfilt
+
+fs = 256          # Sampling rate (Hz)
+fc = 20           # Cutoff frequency (Hz)
+order = 4         # Filter order
+
+# Design Bessel lowpass (analog prototype, then discretize)
+sos = bessel(order, fc, btype='low', fs=fs,
+             output='sos', norm='delay')
+
+# Generate test signal: 5 Hz + 40 Hz
+t = np.arange(256) / fs
+x = np.sin(2 * np.pi * 5 * t) + 0.8 * np.sin(2 * np.pi * 40 * t)
+
+# Apply filter
+y = sosfilt(sos, x)</code></pre>
+                </div>
+
+                <h2>From Scratch</h2>
+                <div class="item-code">
+                    <div class="item-code__label">Python</div>
+                    <pre><code>import numpy as np
+
+def bessel_poly(n):
+    """Compute reverse Bessel polynomial coefficients [a_0, ..., a_n]."""
+    if n == 0:
+        return [1]
+    if n == 1:
+        return [1, 1]
+    b_prev2 = [1]
+    b_prev1 = [1, 1]
+    for i in range(2, n + 1):
+        b_n = [0] * (i + 1)
+        for k in range(len(b_prev1)):
+            b_n[k] += (2 * i - 1) * b_prev1[k]
+        for k in range(len(b_prev2)):
+            b_n[k + 2] += b_prev2[k]
+        b_prev2 = b_prev1
+        b_prev1 = b_n
+    return b_n
+
+def bessel_magnitude(f, fc, order):
+    """Bessel filter magnitude |H(f)| = |B_n(0)| / |B_n(j*f/fc)|."""
+    coeffs = bessel_poly(order)
+    b0 = coeffs[0]
+    omega = f / fc
+    # Evaluate B_n(j*omega)
+    re, im = 0.0, 0.0
+    w_pow = 1.0
+    for k, a in enumerate(coeffs):
+        mod4 = k % 4
+        if mod4 == 0:   re += a * w_pow
+        elif mod4 == 1: im += a * w_pow
+        elif mod4 == 2: re -= a * w_pow
+        else:           im -= a * w_pow
+        w_pow *= omega
+    mag = np.sqrt(re**2 + im**2)
+    return b0 / mag if mag > 0 else 0
+
+# Example
+freqs = np.linspace(0, 128, 512)
+H = np.array([bessel_magnitude(f, 20, 4) for f in freqs])
+H_dB = 20 * np.log10(np.maximum(H, 1e-12))</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: References -->
+        <div class="item-tab-content" id="tab-references">
+            <div class="item-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Thomson, W.E. (1949). Delay networks having maximally flat frequency characteristics. <em>Proceedings of the IEE</em>, 96(44), 487&ndash;490.</li>
+                    <li>Oppenheim, A.V. &amp; Schafer, R.W. (2010). <em>Discrete-Time Signal Processing</em>, 3rd ed., Ch. 7.</li>
+                    <li>Van Valkenburg, M.E. (1982). <em>Analog Filter Design</em>, Ch. 8.</li>
+                </ul>
+
+                <h3>Related Techniques</h3>
+                <div class="item-related">
+                    <a href="../butterworth/" class="item-related__link">Butterworth Filter</a>
+                    <a href="../chebyshev-1/" class="item-related__link">Chebyshev Type I Filter</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+    <script src="../../js/shared-tabs.js"></script>
+
+    <script>
+    (function () {
+        SPZoo.tabs.init();
+
+        var data = SPZoo.itemData;
+        var p = data.params;
+
+        SPZoo.diagram.init('#diagram-container', data.config);
+
+        var showGroupDelay = false;
+
+        function update() {
+            var samples = data.generateSignal(p);
+            var filtered = data.applyFilter(samples, p);
+            var freqResponse = data.computeFrequencyResponse(p, p.N);
+
+            SPZoo.diagram.clear();
+            SPZoo.diagram.drawWaveform(samples);
+            SPZoo.diagram.drawFilteredSignal(filtered);
+            SPZoo.diagram.drawFrequencyResponse(freqResponse);
+
+            if (showGroupDelay && typeof SPZoo.diagram.drawGroupDelay === 'function') {
+                var groupDelay = data.computeGroupDelay(p, p.N);
+                SPZoo.diagram.drawGroupDelay(groupDelay);
+            }
+
+            var statsEl = document.getElementById('diagram-stats');
+            if (statsEl) {
+                statsEl.textContent = 'N = ' + p.N +
+                    ' samples | fs = ' + p.fs + ' Hz' +
+                    ' | Cutoff: ' + p.cutoffFreq + ' Hz' +
+                    ' | Order: ' + p.order +
+                    ' | Maximally flat group delay';
+            }
+        }
+
+        update();
+
+        /* Group delay toggle */
+        document.getElementById('btn-groupdelay').addEventListener('click', function () {
+            showGroupDelay = !showGroupDelay;
+            this.textContent = showGroupDelay ? 'Hide Group Delay' : 'Show Group Delay';
+            update();
+        });
+
+        /* Wire up sliders */
+        function wireSlider(id, paramKey, format) {
+            var el = document.getElementById(id);
+            var input = el.querySelector('.item-slider__input');
+            var display = el.querySelector('.item-slider__value');
+            input.addEventListener('input', function () {
+                var val = parseFloat(this.value);
+                p[paramKey] = val;
+                display.textContent = format(val);
+                update();
+            });
+        }
+
+        wireSlider('slider-cutoff', 'cutoffFreq', function (v) { return v + ' Hz'; });
+        wireSlider('slider-order', 'order', function (v) { return v.toString(); });
+    })();
+    </script>
+</body>
+</html>
